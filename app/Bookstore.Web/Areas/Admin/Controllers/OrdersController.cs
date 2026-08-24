@@ -1,7 +1,7 @@
-﻿using System.Threading.Tasks;
-using Bookstore.Web.Areas.Admin.Models.Orders;
 using Bookstore.Domain.Orders;
-using System.Web.Mvc;
+using Bookstore.Web.Areas.Admin.Models.Orders;
+using Microsoft.AspNetCore.Mvc;
+using System.Threading.Tasks;
 
 namespace Bookstore.Web.Areas.Admin.Controllers
 {

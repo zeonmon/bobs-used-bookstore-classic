@@ -1,9 +1,9 @@
-﻿using Bookstore.Domain.Addresses;
-using Bookstore.Domain.Carts;
+using Bookstore.Domain.Addresses;
 using Bookstore.Domain.Orders;
+using Bookstore.Domain.Carts;
 using Bookstore.Web.Helpers;
 using Bookstore.Web.ViewModel.Checkout;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
 
 namespace Bookstore.Web.Controllers
@@ -34,7 +34,7 @@ namespace Bookstore.Web.Controllers
         [HttpPost]
         public async Task<ActionResult> Index(CheckoutIndexViewModel model)
         {
-            if(!ModelState.IsValid) return  View(model);
+            if (!ModelState.IsValid) return View(model);
 
             var dto = new CreateOrderDto(User.GetSub(), HttpContext.GetShoppingCartCorrelationId(), model.SelectedAddressId);
 

@@ -1,9 +1,9 @@
-﻿using System.Diagnostics;
-using Bookstore.Web.ViewModel;
 using Bookstore.Domain.Books;
-using System.Threading.Tasks;
 using Bookstore.Web.ViewModel.Home;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Diagnostics;
+using System.Threading.Tasks;
 
 namespace Bookstore.Web.Controllers
 {
@@ -41,7 +41,7 @@ namespace Bookstore.Web.Controllers
 
         public ActionResult Error()
         {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id });
+            return View(new ViewModel.ErrorViewModel { RequestId = Activity.Current?.Id });
         }
     }
 }

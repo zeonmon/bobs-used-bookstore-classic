@@ -1,13 +1,4 @@
-﻿using System.Web.Mvc;
-
+// Global filters are configured in Program.cs via AddControllersWithViews options.
 namespace Bookstore.Web
 {
-    public class FilterConfig
-    {
-        public static void RegisterGlobalFilters(GlobalFilterCollection filters)
-        {
-            filters.Add(new HandleErrorAttribute());
-            filters.Add(new AuthorizeAttribute());
-        }
-    }
 }
