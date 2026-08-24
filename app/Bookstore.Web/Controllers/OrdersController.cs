@@ -1,8 +1,8 @@
-﻿using System.Threading.Tasks;
-using Bookstore.Web.Helpers;
 using Bookstore.Domain.Orders;
+using Bookstore.Web.Helpers;
 using Bookstore.Web.ViewModel.Orders;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using System.Threading.Tasks;
 
 namespace Bookstore.Web.Controllers
 {

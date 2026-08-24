@@ -1,93 +1,90 @@
-﻿using System.Security.Claims;
-using System.Threading.Tasks;
-using Autofac;
-using Autofac.Integration.Owin;
 using BobsBookstoreClassic.Data;
 using Bookstore.Domain.Customers;
 using Bookstore.Web.Helpers;
-using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.Owin.Security;
-using Microsoft.Owin.Security.Cookies;
-using Microsoft.Owin.Security.OpenIdConnect;
-using Owin;
+using System.Security.Claims;
+using System.Threading.Tasks;
 
 namespace Bookstore.Web
 {
     public static class AuthenticationConfig
     {
-        public static void ConfigureAuthentication(IAppBuilder app)
+        public static void ConfigureAuthentication(IServiceCollection services)
         {
-            if (BookstoreConfiguration.GetSetting("Services/Authentication") == "aws")
+            var authMode = BookstoreConfiguration.GetSetting("Services/Authentication");
+
+            if (authMode == "aws")
             {
-                ConfigureCognitoAuthentication(app);
+                ConfigureCognitoAuthentication(services);
             }
             else
             {
-                ConfigureLocalAuthentication(app);
+                ConfigureLocalAuthentication(services);
             }
         }
 
-        private static void ConfigureLocalAuthentication(IAppBuilder app)
+        private static void ConfigureLocalAuthentication(IServiceCollection services)
         {
-            app.UseMiddlewareFromContainer<LocalAuthenticationMiddleware>();
+            services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+                .AddCookie(options =>
+                {
+                    options.LoginPath = "/Authentication/Login";
+                    options.AccessDeniedPath = "/Authentication/Login";
+                });
         }
 
-        private static void ConfigureCognitoAuthentication(IAppBuilder app)
+        private static void ConfigureCognitoAuthentication(IServiceCollection services)
         {
-            app.SetDefaultSignInAsAuthenticationType(CookieAuthenticationDefaults.AuthenticationType);
-
-            app.UseCookieAuthentication(new CookieAuthenticationOptions());
-
-            app.UseOpenIdConnectAuthentication(new OpenIdConnectAuthenticationOptions
+            services.AddAuthentication(options =>
             {
-                ClientId = BookstoreConfiguration.GetSetting("Authentication/Cognito/LocalClientId"),
-                MetadataAddress = BookstoreConfiguration.GetSetting("Authentication/Cognito/MetadataAddress"),
-                ResponseType = OpenIdConnectResponseType.Code,
-                RedeemCode = true,
-                Scope = "openid profile",
-                SignInAsAuthenticationType = CookieAuthenticationDefaults.AuthenticationType,
-                UseTokenLifetime = false,
-                SaveTokens = true,
-                TokenValidationParameters = new TokenValidationParameters
+                options.DefaultScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = OpenIdConnectDefaults.AuthenticationScheme;
+            })
+            .AddCookie()
+            .AddOpenIdConnect(options =>
+            {
+                options.ClientId = BookstoreConfiguration.GetSetting("Authentication/Cognito/LocalClientId");
+                options.MetadataAddress = BookstoreConfiguration.GetSetting("Authentication/Cognito/MetadataAddress");
+                options.ResponseType = "code";
+                options.SaveTokens = true;
+                options.UseTokenLifetime = false;
+                options.Scope.Clear();
+                options.Scope.Add("openid");
+                options.Scope.Add("profile");
+                options.TokenValidationParameters = new TokenValidationParameters
                 {
                     NameClaimType = "cognito:username",
                     RoleClaimType = "cognito:groups"
-                },
-                Notifications = new OpenIdConnectAuthenticationNotifications
+                };
+                options.Events = new OpenIdConnectEvents
                 {
-                    RedirectToIdentityProvider = x =>
+                    OnRedirectToIdentityProvider = ctx =>
                     {
-                        x.Options.RedirectUri = x.Request.GetReturnUrl();
-                        x.ProtocolMessage.RedirectUri = x.Request.GetReturnUrl();
-
+                        ctx.ProtocolMessage.RedirectUri = $"{ctx.Request.Scheme}://{ctx.Request.Host}/signin-oidc";
                         return Task.CompletedTask;
                     },
-                    AuthorizationCodeReceived = x =>
+                    OnAuthorizationCodeReceived = ctx =>
                     {
-                        x.RedirectUri = x.Request.GetReturnUrl();
-                        x.TokenEndpointRequest.RedirectUri = x.Request.GetReturnUrl();
-
+                        ctx.TokenEndpointRequest.RedirectUri = $"{ctx.Request.Scheme}://{ctx.Request.Host}/signin-oidc";
                         return Task.CompletedTask;
                     },
-                    SecurityTokenValidated = async x =>
+                    OnTokenValidated = async ctx =>
                     {
-                        var scope = x.OwinContext.GetAutofacLifetimeScope();
-                        var service = scope.Resolve<ICustomerService>();
-
-                        x.Request.User = new ClaimsPrincipal(x.AuthenticationTicket.Identity);
-
-                        var identity = (ClaimsIdentity)x.Request.User.Identity;
+                        var service = ctx.HttpContext.RequestServices.GetRequiredService<ICustomerService>();
+                        var identity = (ClaimsIdentity)ctx.Principal.Identity;
 
                         var dto = new CreateOrUpdateCustomerDto(
                             identity.GetSub(),
                             identity.Name,
-                            identity.FindFirst(y => y.Type.Contains("givenname")).Value,
-                            identity.FindFirst(y => y.Type.Contains("surname")).Value);
+                            identity.FindFirst(y => y.Type.Contains("givenname"))?.Value,
+                            identity.FindFirst(y => y.Type.Contains("surname"))?.Value);
 
                         await service.CreateOrUpdateCustomerAsync(dto);
                     }
-                }
+                };
             });
         }
     }

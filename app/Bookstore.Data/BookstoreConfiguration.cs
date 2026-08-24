@@ -1,63 +1,94 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Configuration;
+using System.Linq;
+using Microsoft.Extensions.Configuration;
 
 namespace BobsBookstoreClassic.Data
 {
     public sealed class BookstoreConfiguration
     {
-        private static readonly Lazy<BookstoreConfiguration> Lazy = new Lazy<BookstoreConfiguration>(() => new BookstoreConfiguration());
-
-        private static BookstoreConfiguration Instance => Lazy.Value;
+        private static BookstoreConfiguration _instance = new BookstoreConfiguration();
 
         private readonly Dictionary<string, string> _appSettings = new Dictionary<string, string>();
         private readonly Dictionary<string, string> _connectionStrings = new Dictionary<string, string>();
 
-        private BookstoreConfiguration()
-        {
-            foreach (string key in ConfigurationManager.AppSettings)
-            {
-                _appSettings[key] = ConfigurationManager.AppSettings[key];
+        private BookstoreConfiguration() { }
 
-                if (Environment.GetEnvironmentVariable(key) != null)
+        /// <summary>
+        /// Initializes BookstoreConfiguration from ASP.NET Core IConfiguration.
+        /// Call this once at application startup before any GetSetting calls.
+        /// </summary>
+        public static void Initialize(IConfiguration configuration)
+        {
+            var instance = new BookstoreConfiguration();
+
+            // Load all flat config values (handles keys like "Services/Authentication")
+            foreach (var kvp in configuration.AsEnumerable())
+            {
+                if (kvp.Value != null)
                 {
-                    _appSettings[key] = Environment.GetEnvironmentVariable(key);
+                    instance._appSettings[kvp.Key] = kvp.Value;
+                    // Also store with colon replaced by slash for compatibility with "Services/X" style keys
+                    var slashKey = kvp.Key.Replace(":", "/");
+                    if (slashKey != kvp.Key)
+                        instance._appSettings[slashKey] = kvp.Value;
                 }
             }
 
-            foreach (ConnectionStringSettings connectionStringSettings in ConfigurationManager.ConnectionStrings)
+            // Load connection strings explicitly
+            var connectionStrings = configuration.GetSection("ConnectionStrings");
+            foreach (var item in connectionStrings.GetChildren())
             {
-                _connectionStrings[connectionStringSettings.Name] = connectionStringSettings.ConnectionString;
-
+                if (item.Value != null)
+                    instance._connectionStrings[item.Key] = item.Value;
             }
+
+            // Allow environment variable overrides (env vars use _ instead of / or :)
+            foreach (var key in instance._appSettings.Keys.ToList())
+            {
+                var envKey = key.Replace("/", "_").Replace(":", "_");
+                var envValue = Environment.GetEnvironmentVariable(envKey);
+                if (envValue != null)
+                    instance._appSettings[key] = envValue;
+            }
+
+            // Check for direct env var overrides for connection strings
+            foreach (var key in instance._connectionStrings.Keys.ToList())
+            {
+                var envKey = $"ConnectionStrings_{key}";
+                var envValue = Environment.GetEnvironmentVariable(envKey);
+                if (envValue != null)
+                    instance._connectionStrings[key] = envValue;
+            }
+
+            _instance = instance;
         }
 
         public static void AddSetting(string key, string value)
         {
-            Instance._appSettings[key] = value;
+            _instance._appSettings[key] = value;
         }
 
         public static string GetSetting(string key)
         {
-            return Instance._appSettings[key];
+            return _instance._appSettings.TryGetValue(key, out var value) ? value : null;
         }
 
         public static T GetSetting<T>(string key)
         {
-            var value = Instance._appSettings[key];
-
+            var value = _instance._appSettings.TryGetValue(key, out var v) ? v : null;
+            if (value == null) return default;
             return (T)Convert.ChangeType(value, typeof(T));
         }
 
         public static void AddConnectionString(string key, string value)
         {
-            Instance._connectionStrings[key] = value;
+            _instance._connectionStrings[key] = value;
         }
 
         public static string GetConnectionString(string key)
         {
-            return Instance._connectionStrings[key];
+            return _instance._connectionStrings.TryGetValue(key, out var value) ? value : null;
         }
-
     }
 }

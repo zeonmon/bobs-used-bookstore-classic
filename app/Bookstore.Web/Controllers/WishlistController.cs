@@ -1,9 +1,10 @@
-﻿using System.Threading.Tasks;
-using Bookstore.Web.Helpers;
-using Bookstore.Domain.Customers;
 using Bookstore.Domain.Carts;
+using Bookstore.Domain.Customers;
+using Bookstore.Web.Helpers;
 using Bookstore.Web.ViewModel.Wishlist;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Threading.Tasks;
 
 namespace Bookstore.Web.Controllers
 {
